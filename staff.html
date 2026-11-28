@@ -4710,6 +4710,14 @@ document.addEventListener('click', async ev => {
   try { const j = await call(body); if (j.ok) { RHV = j.venues || []; toast(j.summary + '.', 'ok'); rhvDraw(); } else { toast(j.error || 'Could not save.', 'bad'); t.disabled = false; } } catch (e) { toast('Network problem. Try again.', 'bad'); t.disabled = false; }
 });
 document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'rhvenue') rhvDraw(); });
+async function rhPutBack(id) {
+  const r = (rhState && rhState.rehearsals || []).filter(x => x.id === id)[0];
+  if (!r) return say('m8', 'Reload the list first.', 'bad');
+  if (!confirm('Put back ' + id + '? Only this rehearsal comes back. Any other cancelled one stays cancelled.')) return;
+  try { const k = await call({action: 'rehearsal.restore', token, id, rev: r.rev, scope: 'one'});
+    await loadRehearsal(); say('m8', k.ok ? id + ' is put back.' : (k.error || 'Could not put it back.'), k.ok ? 'ok' : 'bad');
+  } catch (e) { say('m8', 'Could not put it back. Check the connection and try again.', 'bad'); }
+}
 async function loadRehearsal() {
   try { rhTidy(); } catch (e) { /* the form still works */ }
   say('m8', LOADWAVE);
@@ -4750,6 +4758,7 @@ async function loadRehearsal() {
     $('rhvbox').classList.toggle('hide', !cur || !rhLive(cur) || !cur.venue);
     if (cur && cur.venue) $('rhvinfo').textContent = 'Current rehearsal ' + cur.id + ' venue: ' + (cur.venue.name || '(no name)') + ' · position ' + (cur.venue.confirmed ? 'confirmed on site by ' + cur.venue.confirmedBy : 'not yet confirmed on site');
     rhq('button[data-edit]').forEach(b => b.onclick = () => { PSECON.s8 = 'rhsmake'; psecDraw('s8'); rhOpenForm('edit', b.dataset.edit); window.scrollTo(0, 0); });
+    rhq('button[data-putback]').forEach(b => b.onclick = () => rhPutBack(b.dataset.putback));
     rhq('button[data-trmake]').forEach(b => b.onclick = () => { PSECON.s8 = 'rhsmake'; psecDraw('s8'); rhOpenForm('make'); $('rhsign').value = 'form'; rhSignSync(); $('rhtest').checked = true; rhPreview(); window.scrollTo(0, 0); });
     rhq('button[data-gflive]').forEach(b => b.onclick = () => gfLive(b.dataset.gflive, b.dataset.gfbox));
     rhq('button[data-trop]').forEach(b => b.onclick = async () => { b.disabled = true; try { const k = await call({action: 'rehearsal.' + b.dataset.trop, token, id: b.dataset.trid || 'R900'}); await loadRehearsal(); say('m8', k.ok && k.formWarn ? k.formWarn : k.ok ? 'Test run ' + (b.dataset.trid || 'R900') + ': check-in ' + (b.dataset.trop === 'open' ? 'opened. The form now takes answers.' : 'closed. The form has stopped taking answers.') : (k.error || 'Could not change it.'), k.ok && !k.formWarn ? 'ok' : 'bad'); } catch (e) { say('m8', 'Network problem. Try again.', 'bad'); } });
@@ -4878,8 +4887,11 @@ function rhUpHtml(j, list) {
   rhGroupOf(list, cur).forEach(x => { today[x.id] = true; });
   const seen = {}, days = [];
   list.filter(r => !today[r.id] && !r.cancelled).forEach(r => { const k = r.day ? 'g' + r.day.g : r.id; if (!seen[k]) { seen[k] = true; days.push(rhGroupOf(list, r)); } });
-  if (!days.length) return '<p class="sub" style="padding:14px 20px;margin:0">' + (cur ? 'Nothing else is planned yet.' : 'No rehearsal is set up yet.') + '</p>';
-  return days.map(rs => {
+  const cancelledRows = list.filter(r => r.cancelled && !r.dayProcessed).map(r => '<div class="rdup"><div class="rdti"><b>' + esc(r.id) + ' · ' + esc(lagos(r.startMs)) + '</b>' +
+    '<span class="sub">Cancelled' + (r.cancelReason ? ': ' + esc(r.cancelReason) : '') + '</span></div><div class="rdbtns"><span class="pill p-no">Cancelled</span>' +
+    (j.canEdit ? '<button class="btn line sm" type="button" data-putback="' + esc(r.id) + '" data-noenter="1">Put back</button>' : '') + '</div></div>').join('');
+  if (!days.length) return cancelledRows || '<p class="sub" style="padding:14px 20px;margin:0">' + (cur ? 'Nothing else is planned yet.' : 'No rehearsal is set up yet.') + '</p>';
+  return cancelledRows + days.map(rs => {
     const r = rs[0], owner = rs.filter(x => x.form && x.formOwner !== false)[0] || null, d0 = r.day ? r.day.startMs : r.startMs, d1 = r.day ? r.day.finishMs : r.finishMs, dp = lagosParts(d0);
     return '<div class="rdup"><div class="datebox"><div class="m">' + dp.mon + '</div><div class="d">' + dp.day + '</div></div><div class="rdti"><b>' + esc(new Date(d0 + 3600000).toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC'})) + ' · ' + esc(rs.length > 1 ? rs[0].id + ' to ' + rs[rs.length - 1].id : r.id) + '</b>' +
       '<span class="sub">' + esc(rhPm(d0) + ' to ' + rhPm(d1)) + (r.venue && r.venue.name ? ' · ' + esc(r.venue.name) : '') + ' · ' + (rs.length > 1 ? rs.length + ' roll calls' : 'one attendance') + '</span></div>' +
