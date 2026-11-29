@@ -6502,10 +6502,11 @@ async function loadChanges() {
         {k: 'kind', label: 'Kind', type: 'list', all: ['Done instead', 'Admin', 'Operations'], get: c => c.bypass ? 'Done instead' : c.area},
         {k: 'what', label: 'What was done', type: 'list', get: c => c.label},
         {k: 'reh', label: 'Rehearsal', ph: 'For example R001', type: 'list', get: c => (rid(c) || [''])[0]},
+        {k: 'level', label: 'Level', type: 'list', all: ['Campus', 'Region', 'Global'], get: c => c.level || 'Not recorded'},
         {k: 'by', label: 'Done by', type: 'list', get: c => c.by},
         {k: 'from', label: 'From', type: 'date', get: c => c.atMs},
         {k: 'to', label: 'To', type: 'date', get: c => c.atMs}],
-      card: c => '<div class="chc' + (c.bypass ? ' chb' : '') + '"><div class="chh"><span class="pill ' + (c.bypass ? 'p-pend' : c.area === 'Admin' ? 'p-val' : 'p-info') + '">' + (c.bypass ? 'Done instead' : esc(c.area)) + '</span><b class="cht">' + esc(c.label) + '</b><span class="chw">' + esc(tm(c.atMs)) + '</span></div>' +
+      card: c => '<div class="chc' + (c.bypass ? ' chb' : '') + '"><div class="chh"><span class="pill ' + (c.bypass ? 'p-pend' : c.area === 'Admin' ? 'p-val' : 'p-info') + '">' + (c.bypass ? 'Done instead' : esc(c.area)) + '</span>' + (c.level ? '<span class="pill p-info">' + esc(c.level) + ' level</span>' : '') + '<b class="cht">' + esc(c.label) + '</b><span class="chw">' + esc(tm(c.atMs)) + '</span></div>' +
         '<div class="chf">' + (c.by ? '<span><i>Done by</i>' + esc(c.by) + '</span>' : '') + (c.recordId ? '<span><i>Record</i>' + esc(c.recordId) + '</span>' : '') + '</div>' +
         (c.detail ? '<div class="chd">' + esc(c.detail) + '</div>' : '') + (c.reason ? '<div class="chr"><i>Reason</i>' + esc(c.reason) + '</div>' : '') +
         '<div class="actions" style="margin:8px 0 0">' + (j.petitionTo ? '<button class="btn line sm" type="button" data-pet="' + esc(c.label + ' ' + c.recordId) + '">Petition about this</button>' : '') +
