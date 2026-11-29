@@ -3137,6 +3137,9 @@ function pbUpd() {
   if (!bar) return;
   bar.classList.toggle('hide', n === 0);
   $('pbn').textContent = n + (n === 1 ? ' person' : ' people') + ' ticked';
+  // Highlight every ticked row the same way, and leave room under the bar so it does not cover the last rows.
+  document.querySelectorAll('.pbtick').forEach(t => { const tr = t.closest('tr'); if (tr) tr.classList.toggle('pbsel', t.checked); });
+  document.body.style.paddingBottom = n ? '150px' : '';
 }
 function pbClear() { document.querySelectorAll('.pbtick').forEach(t => { t.checked = false; }); $('pbwhy') && ($('pbwhy').value = ''); $('pbmsg') && ($('pbmsg').textContent = ''); pbUpd(); }
 function pbMsg(t, k) { const m = $('pbmsg'); if (!m) return; m.textContent = t; m.style.color = k === 'bad' ? '#AE2D37' : '#20775A'; }
@@ -3149,7 +3152,7 @@ async function pbSave() {
   try { const j = await call({action: 'process.ownerFix', token, rehearsalId: $('prdetail').dataset.id, changes: changes});
     if (j.signedOut) { signedOutNow(); return; }
     pbMsg(j.ok ? 'Done: ' + j.summary : (j.error || 'Could not save.'), j.ok ? 'ok' : 'bad');
-    if (j.ok) { toast('Done: ' + changes.length + ' changed to ' + st + '.', 'ok'); prOpen($('prdetail').dataset.id, true); }
+    if (j.ok) { toast('Done: ' + changes.length + ' changed to ' + st + '.', 'ok'); Promise.resolve(prOpen($('prdetail').dataset.id, true)).then(pbUpd); }
   } catch (e) { pbMsg('Network problem. Try again.', 'bad'); } finally { $('pbgo').disabled = false; }
 }
 async function pbArrive(mode) {
@@ -3161,10 +3164,10 @@ async function pbArrive(mode) {
   try { const j = await call({action: 'process.arrivalFix', token, rehearsalId: $('prdetail').dataset.id, memberIds: ids, arrival: arrival, reason: why});
     if (j.signedOut) { signedOutNow(); return; }
     pbMsg(j.ok ? 'Arrival set for ' + j.changed + (j.failed && j.failed.length ? '. Not changed: ' + j.failed.join('; ') : '.') : (j.error || 'Could not save.'), j.ok ? 'ok' : 'bad');
-    if (j.ok) prOpen($('prdetail').dataset.id, true);
+    if (j.ok) Promise.resolve(prOpen($('prdetail').dataset.id, true)).then(pbUpd);
   } catch (e) { pbMsg('Network problem. Try again.', 'bad'); }
 }
-document.addEventListener('change', e => { if (e.target && e.target.classList && e.target.classList.contains('pbtick')) pbUpd(); });
+document.addEventListener('change', e => { if (e.target && e.target.classList && e.target.classList.contains('pbtick')) { const m = $('pbmsg'); if (m) m.textContent = ''; pbUpd(); } });
 (function pbBar() {
   const b = document.createElement('div'); b.id = 'pbbar'; b.className = 'hide';
   b.setAttribute('style', 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:60;width:min(640px,calc(100% - 24px));background:#fff;border:1px solid #E2E0D9;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.14);padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center');
@@ -3174,6 +3177,8 @@ document.addEventListener('change', e => { if (e.target && e.target.classList &&
     '<button id="pbgo" class="btn red" type="button" onclick="pbSave()">Save for all</button>' +
     '<button class="btn line" type="button" onclick="pbClear()">Clear</button>' +
     '<div id="pbmsg" role="status" style="flex:1 1 100%;font-size:13px"></div>';
+  b.insertAdjacentHTML('afterbegin', '<div style="flex:1 1 100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:13px">Set arrival:</span><button class="btn" type="button" onclick="pbArrive(\'ontime\')">On time</button><button class="btn" type="button" onclick="pbArrive(\'late\')">Late</button><button class="btn" type="button" onclick="pbArrive(\'allowed\')">Late (allowed)</button></div>');
+  document.head.insertAdjacentHTML('beforeend', '<style>tr.pbsel td{background:#FFF3F4}</style>');
   document.body.appendChild(b);
 })();
 
@@ -3219,7 +3224,6 @@ document.addEventListener('change', e => { if (e.target && e.target.classList &&
     '<button class="btn line" type="button" onclick="lbClear()">Clear</button>' +
     '<div id="lbmsg" role="status" style="flex:1 1 100%;font-size:13px"></div>';
   document.body.appendChild(b);
-  b.insertAdjacentHTML('afterbegin', '<div style="flex:1 1 100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:13px">Set arrival:</span><button class="btn" type="button" onclick="pbArrive(\'ontime\')">On time</button><button class="btn" type="button" onclick="pbArrive(\'late\')">Late</button><button class="btn" type="button" onclick="pbArrive(\'allowed\')">Late (allowed)</button></div>');
 })();
 
 /** Change one person (owner, 21 Nov 2026): opens a side panel on a computer and a sheet from the bottom on a phone, over the same page. Tap a choice, pick or type a reason, save. */
