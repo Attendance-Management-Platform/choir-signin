@@ -4872,9 +4872,36 @@ function rhUpHtml(j, list) {
       '<span class="sub">' + esc(rhPm(d0) + ' to ' + rhPm(d1)) + (r.venue && r.venue.name ? ' · ' + esc(r.venue.name) : '') + ' · ' + (rs.length > 1 ? rs.length + ' roll calls' : 'one attendance') + '</span></div>' +
       '<div class="rdbtns">' + (r.finished ? '<span class="pill p-val">Finished</span>' : '<span class="pill p-pend">Planned</span>') + (r.urgent && rhLive(r) ? '<span class="pill p-no">Urgent</span>' : '') +
       (j.canEdit && rhLive(r) && !owner ? '<button class="btn line sm" type="button" data-edit="' + esc(r.id) + '" data-noenter="1">' + (r.day ? 'Cancel this day' : 'Edit or cancel') + '</button>' : '') + '</div>' +
+      (j.canEdit && rs.length > 1 && !owner ? '<button class="btn line sm" type="button" data-pick="' + esc(r.id) + '" data-noenter="1">Choose roll calls…</button><div class="rhpk hide" style="margin:6px 0 0">' + rhPickHtml(rs) + '</div>' : '') +
       (owner ? '<details class="rdupf"><summary class="sub">Google Forms and more</summary><div class="rdupb">' + rhFormsBit(j, owner, owner.id, rs) + '</div></details>' : '') + '</div>';
   }).join('');
 }
+function rhPickHtml(rs) {
+  const rows = rs.filter(x => !x.dayProcessed).map(x => '<label class="rhpkrow" style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" value="' + esc(x.id) + '" data-pkc="1"' + (x.cancelled ? ' data-cancelled="1"' : '') + '> <b>' + esc(x.id) + '</b> <span class="sub">' + esc(lagos(x.startMs)) + '</span> ' + (x.cancelled ? '<span class="pill p-no">Cancelled</span>' : '<span class="pill p-pend">Live</span>') + '</label>').join('');
+  const first = rs.filter(x => !x.dayProcessed)[0];
+  return '<p class="sub" style="margin:0 0 6px">Tick the roll calls you want to change. Cancel only works on live roll calls and put back only on cancelled ones.</p>' + rows +
+    '<div class="actions" style="margin:6px 0 0">' + (first ? '<button class="btn red sm" type="button" data-pkgo="cancel" data-noenter="1">Cancel ticked</button><button class="btn line sm" type="button" data-pkgo="putback" data-noenter="1">Put back ticked</button>' : '') + '</div>';
+}
+document.addEventListener('click', async e => {
+  const pick = e.target.closest('[data-pick]');
+  if (pick) { const box = pick.parentElement.querySelector('.rhpk'); if (box) box.classList.toggle('hide'); return; }
+  const b = e.target.closest('[data-pkgo]');
+  if (!b) return;
+  const box = b.closest('.rhpk');
+  const wantPut = b.dataset.pkgo === 'putback';
+  const ids = Array.from(box.querySelectorAll('input[data-pkc]:checked')).filter(i => (i.dataset.cancelled === '1') === wantPut).map(i => i.value);
+  if (!ids.length) return say('m8', wantPut ? 'Tick the cancelled roll calls to put back.' : 'Tick the live roll calls to cancel.', 'bad');
+  let reason = '';
+  if (!wantPut) { reason = prompt('Cancel ' + ids.join(', ') + '? Why? (5 to 200 characters)'); if (!reason) return; }
+  const target = (rhState && rhState.rehearsals || []).filter(x => x.id === ids[0])[0];
+  if (!target) return say('m8', 'Still loading. Try again in a moment.', 'bad');
+  const body = {action: wantPut ? 'rehearsal.restore' : 'rehearsal.cancel', token, id: ids[0], rev: target.rev, scope: 'selected', ids};
+  if (!wantPut) body.reason = reason;
+  try { const k = await call(body);
+    await loadRehearsal();
+    say('m8', k.ok ? (wantPut ? 'Put back ' : 'Cancelled ') + ids.join(', ') + '.' : (k.error || 'Could not change those roll calls.'), k.ok ? 'ok' : 'bad');
+  } catch (err) { say('m8', 'Network problem. Try again.', 'bad'); }
+});
 function rhFinDraw(list, canEdit) {
   const now = Date.now();
   const r = (list || []).filter(x => !x.cancelled && !x.dayProcessed && x.startMs <= now && now < (x.finishMs || x.startMs + 8 * 3600000) + 12 * 3600000).slice(-1)[0] || null;
